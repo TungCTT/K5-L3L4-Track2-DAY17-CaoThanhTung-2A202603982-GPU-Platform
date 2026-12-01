@@ -1,0 +1,11 @@
+{
+  "source": "bench_pin_async.json",
+  "gpu": "NVIDIA GeForce GTX 1650",
+  "valid": true,
+  "X_gpu_img_s": 4651.980673817591,
+  "batch": 128,
+  "p50_ms": 26.100600000063423,
+  "p95_ms": 27.519600000232458,
+  "T_cold_s": 0.1959673000001203,
+  "time": 1796121593.6329637
+}
