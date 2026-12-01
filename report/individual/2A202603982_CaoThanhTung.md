@@ -4,45 +4,46 @@
 
 ## 1. Thông tin học viên
 
-- Họ và tên:
-- MSSV:
-- Lớp:
-- Email:
-- Link repo bài nộp:
-- Ngày học Day17 theo lịch lớp:
-- Môi trường S1 và laptop S2:
-- Nguồn S1: số đo GPU của mình hoặc fixture dự phòng; ghi rõ lựa chọn và lý do.
+- Họ và tên: Cao Thanh Tùng
+- MSSV: 2A202603982
+- Lớp: L3 track 2
+- Email: 26ai.tungct@vinuni.edu.vn
+- Link repo bài nộp: https://github.com/TungCTT/K5-L3L4-Track2-DAY17-CaoThanhTung-2A202603982-GPU-Platform
+- Ngày học Day17 theo lịch lớp: 01/12/2026
+- Môi trường S1 và laptop S2: Windows 11, GTX 1650 4GB, 12 CPU threads, Python 3.14.2
+- Nguồn S1: Số đo GPU thật trên máy local NVIDIA GeForce GTX 1650 (không dùng fixture)
 
 ## 2. Tóm tắt cách làm
 
-Trình bày ngắn đường đi từ profile GPU đến cách chạy song song, policy scale và thiết kế ứng dụng. Nêu checkpoint đã hoàn thành, checkpoint chưa hoàn thành và giới hạn bằng chứng của mình.
+- Đường đi S1 (525 → 1396 img/s train, 1110 → 4652 img/s infer) → S2 (GIL / spawn / blake2b shard / policy_queue cost 525 vs 32361.6) → S3 (thiết kế 100× 10,000 req/s).
+- Đã hoàn thành checkpoint: CP1 - CP5
 
 ## 3. Kết quả và bằng chứng
 
 ### S1 — GPU
-
-Dẫn đến [STACK.md](../../submission/s1/STACK.md), [OPTIMISE.md](../../submission/s1/OPTIMISE.md) và [s1.json](../../results/s1.json). Ghi tag baseline, các tag tối ưu, tag được export và đường dẫn raw benchmark/profile tương ứng. Giải thích thay đổi không giúp ích trong OPTIMISE bằng số của chính mình.
+ [STACK.md](../../submission/s1/STACK.md), [OPTIMISE.md](../../submission/s1/OPTIMISE.md) và [s1.json](../../results/s1.json).
 
 ### S2 — Cụm worker
 
-Dẫn đến [dự đoán ban đầu](../../submission/s2/predictions.yaml), [FINDINGS.md](../../submission/s2/FINDINGS.md) và [s2.json](../../results/s2.json). Ghi commit lưu dự đoán trước matrix; chỉ ra bằng chứng spawn, matrix, scaling, shard và so sánh hai policy.
+[dự đoán ban đầu](../../submission/s2/predictions.yaml), [FINDINGS.md](../../submission/s2/FINDINGS.md) và [s2.json](../../results/s2.json).
 
 ### S3 — Thiết kế scale
 
-Dẫn đến [design.yaml](../../submission/s3/design.yaml), file `DESIGN.*` thực tế và từng manifest trong `submission/s3/manifests/`. Ghi ứng dụng được chọn và vị trí trả lời tám câu hỏi. Nếu làm bonus, dẫn đến các lệnh, số đo và giải thích tương ứng.
+[design.yaml](../../submission/s3/design.yaml)
 
 ## 4. Quyết định kỹ thuật
 
-Chọn các quyết định có tác động đến kết quả; dẫn số liệu và commit để giải thích vì sao chọn. Nêu một con số bạn có thể bảo vệ trong vấn đáp: nó được đo hoặc tính ở đâu, dùng đơn vị gì và thay đổi thế nào khi điều kiện đầu vào đổi.
+- bỏ NUM_WORKERS=4 và amp, chọn policy_queue thay CPU HPA
 
 ## 5. Khó khăn và cách xử lý
 
-Ghi lỗi thực tế, dấu hiệu quan sát, cách xử lý và kết quả kiểm tra lại. Nếu dùng fixture, mô tả giới hạn và những phần chưa được đo trên GPU thật.
+- Server cs.toronto.edu reset TLS WinError 10054 khi tải CIFAR-10 → tải qua mirror đúng MD5; lỗi spawn & lambda pickle ở Windows; GTX 1650 thiếu Tensor Core khi bật AMP
 
 ## 6. Tự đánh giá
 
-Đối chiếu CP1–CP5 và rubric. Dẫn kết quả tự kiểm, nêu các mục chưa đạt; phân biệt điểm script ước tính với điểm TA chưa chấm. Ghi công cụ AI đã dùng, mục đích và phần bạn tự kiểm chứng nếu có.
+- Kết quả tự kiểm (14/14 status, 22/22 s3 check, 67/67 scripted, còn 33 điểm TA chấm)
+- Sử dụng AI: tham khảo khái niệm, hỗ trợ debug/viết code thử nghiệm, kiểm tra tính nhất quán số liệu, còn tôi tự chạy đo trên máy thật và tự viết phân tích
 
 ## 7. Tài liệu tham khảo
 
-Liệt kê nguồn code, dữ liệu và tài liệu ngoài repo đã sử dụng, kèm link và phần được tham khảo. Nếu không dùng nguồn ngoài, ghi rõ.
+- tài liệu PyTorch CUDA/Profiler/DataLoader, CIFAR-10 dataset & mirror BCEBos, tài liệu Kubernetes HPA/readinessProbe
