@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: resnet18-gpu-infer
+  namespace: logix-vision
+spec:
+  selector:
+    app: resnet18-gpu-infer
+  ports:
+    - name: grpc
+      port: 8001
+      targetPort: grpc
+    - name: http-health
+      port: 8080
+      targetPort: http-health
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: resnet18-gpu-infer-hpa
+  namespace: logix-vision
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: resnet18-gpu-infer
+  minReplicas: 1
+  maxReplicas: 6
+  metrics:
+    # Scale on queue depth instead of CPU (S2 showed CPU HPA fails on IO/GPU-wait workloads).
+    - type: External
+      external:
+        metric:
+          name: parcel_infer_queue_depth
+        target:
+          type: AverageValue
+          averageValue: "400"
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 10
+    scaleDown:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30

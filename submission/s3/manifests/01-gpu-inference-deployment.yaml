@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resnet18-gpu-infer
+  namespace: logix-vision
+  labels:
+    app: resnet18-gpu-infer
+    tier: gpu-inference
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: resnet18-gpu-infer
+  template:
+    metadata:
+      labels:
+        app: resnet18-gpu-infer
+        tier: gpu-inference
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: infer-server
+          image: logixvn/parcel-resnet18:v1.0
+          ports:
+            - name: grpc
+              containerPort: 8001
+            - name: http-health
+              containerPort: 8080
+          env:
+            - name: BATCH_SIZE
+              value: "128"
+            - name: MAX_QUEUE_DELAY_MS
+              value: "10"
+            - name: CUDNN_BENCHMARK
+              value: "1"
+          resources:
+            requests:
+              cpu: "2"
+              memory: "4Gi"
+              nvidia.com/gpu: 1
+            limits:
+              cpu: "4"
+              memory: "8Gi"
+              nvidia.com/gpu: 1
+          # Only passes after ResNet-18 weights are loaded into VRAM and cuDNN warmup finishes.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http-health
+            initialDelaySeconds: 5
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http-health
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 3

@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: preprocess-workers
+  namespace: logix-vision
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: preprocess-workers
+  template:
+    metadata:
+      labels:
+        app: preprocess-workers
+    spec:
+      containers:
+        - name: preproc
+          image: logixvn/parcel-preproc:v1.0
+          env:
+            - name: WORKER_PROCS
+              value: "4"
+            - name: INFER_ENDPOINT
+              value: "resnet18-gpu-infer.logix-vision.svc.cluster.local:8001"
+          resources:
+            requests:
+              cpu: "4"
+              memory: "2Gi"
+            limits:
+              cpu: "4"
+              memory: "4Gi"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 5
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: logix-vision
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: gateway
+          image: logixvn/parcel-gateway:v1.0
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: "2"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8000
+            periodSeconds: 5

@@ -1,0 +1,36 @@
+{
+  "w": "w1",
+  "mode": "processes",
+  "seconds": {
+    "1": 5.96886110000014,
+    "2": 3.418804499999169,
+    "4": 2.3461758000012196,
+    "8": 1.8164778999998816
+  },
+  "time": 1796122607.2730362,
+  "fingerprint": {
+    "python": "3.14.2",
+    "os": "Windows 11",
+    "machine": "AMD64",
+    "cpu_count": 12,
+    "node_hash": "218680458292",
+    "time": 1796122607.3529642,
+    "nvidia_smi": {
+      "name": "NVIDIA GeForce GTX 1650",
+      "driver": "581.29",
+      "memory": "4096 MiB",
+      "uuid_hash": "0c54b4c4c775"
+    },
+    "torch": "2.14.1+cu126",
+    "torch_cuda": "12.6",
+    "torch_hip": null,
+    "cuda_available": true,
+    "gpu": "NVIDIA GeForce GTX 1650",
+    "capability": [
+      7,
+      5
+    ],
+    "cudnn": 91002,
+    "mps_available": false
+  }
+}

@@ -1,0 +1,68 @@
+# Section 3 · machine-readable half of your design. The checker recomputes every number here.
+# Your DESIGN file (Markdown, PDF, slides, a drawn diagram — your choice) explains WHY.
+app:
+  name: "LogiX-VN Parcel Vision Classifier (100x Scale)"
+  one_line: "Real-time parcel sorting image classification (ResNet-18 64x64) scaled from 1 station (100 req/s) to 100 sorting stations nationwide."
+load:
+  peak_rps: 10000         # 100 stations x 100 parcels/s at peak evening wave
+  peak_to_avg: 4.0        # avg 2,500 req/s across 24h vs 10,000 req/s peak
+  slo_p95_ms: 200
+  assumption_why: "1 station (1x) has 4 conveyor lanes x 25 parcels/s = 100 req/s peak. Scaling 100x across 100 sorting hubs gives 10,000 req/s peak; average daily load is 2,500 req/s (peak-to-avg 4x) with conveyor diverter SLO <= 200 ms."
+tiers:
+  - name: "api-gateway"
+    kind: "Deployment"
+    bound: "io"
+    load_share: 1.0
+    per_replica_rps: 2000
+    target_util: 0.7
+    replicas_peak: 8      # ceil(10000 * 1.0 / (2000 * 0.7)) = ceil(7.14) = 8
+    replicas_min: 2
+    latency_s: 0.008
+    in_flight: 80.0       # L = 10000 * 0.008 = 80
+    cold_start_s: 3.0
+    scale_signal: "concurrency"
+    gpu: {type: "none", per_replica: 0, sharing: "none"}
+  - name: "preprocess-workers"
+    kind: "Deployment"
+    bound: "cpu"
+    load_share: 1.0
+    per_replica_rps: 1250
+    target_util: 0.7
+    replicas_peak: 12     # ceil(10000 * 1.0 / (1250 * 0.7)) = ceil(11.43) = 12
+    replicas_min: 3
+    latency_s: 0.015
+    in_flight: 150.0      # L = 10000 * 0.015 = 150
+    cold_start_s: 5.0
+    scale_signal: "queue_depth"
+    gpu: {type: "none", per_replica: 0, sharing: "none"}
+  - name: "resnet18-gpu-infer"
+    kind: "InferenceService"
+    bound: "gpu"
+    load_share: 1.0
+    per_replica_rps: 4651.98
+    target_util: 0.7
+    replicas_peak: 4      # ceil(10000 * 1.0 / (4651.98 * 0.7)) = ceil(3.07) = 4
+    replicas_min: 1
+    latency_s: 0.04
+    in_flight: 400.0      # L = 10000 * 0.04 = 400
+    cold_start_s: 15.0
+    scale_signal: "queue_depth"
+    gpu: {type: "NVIDIA-T4", per_replica: 1, sharing: "dedicated"}
+evidence:
+  from_s1: {X_gpu_img_s: 4651.980673817591, T_cold_s: 0.1959673000001203}
+  from_s2: {queue_policy_p95_wait_s: 1.0, cpu_policy_p95_wait_s: 164.0}
+cost:
+  gpu_hour_usd: 0.35
+  gpu_hours_per_day_min: 24
+  gpu_hours_per_day_peak: 96
+  usd_per_1k_requests: 0.000058
+failure_modes:
+  - what: "Evening sorting wave burst causes micro-batch queue buildup faster than GPU pod cold start (15s)."
+    detect: "Prometheus metric parcel_infer_queue_depth > 2000 or p95_queue_wait_s > 0.10s for 5s."
+    respond: "Keep 1 warm standby GPU pod beyond steady-state target before peak hours (scheduled pre-warm) and route overflow to fallback lightweight route-prefix rule after 180 ms deadline."
+  - what: "Corrupt or oversized camera frame (e.g. 4K raw bitmap instead of 64x64/32x32 crop) triggers CPU decode stall or GPU tensor OOM."
+    detect: "preprocess_decode_error_rate > 0.5% or CUDA OOM / pod restart events on resnet18-gpu-infer."
+    respond: "Enforce strict max payload size (256 KB) and resolution guard at api-gateway; drop/route malformed frames to manual inspection lane without crashing batch."
+  - what: "GPU node preemption or CUDA driver reset removes 1 of 4 active inference replicas at peak."
+    detect: "readinessProbe /readyz fails on pod or available_gpu_replicas < desired_replicas."
+    respond: "Service removes unready pod immediately; remaining 3 replicas absorb 10,000 req/s temporarily at ~72% utilization (< 100%) while Cluster Autoscaler provisions replacement node."
